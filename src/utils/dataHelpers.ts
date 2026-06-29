@@ -14,9 +14,19 @@ export function getSearchData(platform: Platform): SearchData {
 }
 
 export function extractProfiles(platform: Platform): UserProfileSummary[] {
-  return getSearchData(platform).accounts.map(
-    (item) => item.account.user_profile
-  );
+  return getSearchData(platform).accounts.map((item) => {
+    // Some platform entries (e.g. YouTube) omit `username` and only supply
+    // `handle` or `custom_name`. Normalise here so the rest of the app can
+    // always treat `username` as a non-empty string.
+    const raw = item.account.user_profile as UserProfileSummary & {
+      custom_name?: string;
+    };
+    return {
+      ...raw,
+      username: raw.username || raw.handle || raw.custom_name || raw.user_id,
+      fullname: raw.fullname || raw.custom_name || raw.handle || "",
+    };
+  });
 }
 
 /**
@@ -32,7 +42,7 @@ export function filterProfiles(
   if (!q) return profiles;
   return profiles.filter(
     (p) =>
-      p.username.toLowerCase().includes(q) ||
-      p.fullname.toLowerCase().includes(q)
+      (p.username ?? "").toLowerCase().includes(q) ||
+      (p.fullname ?? "").toLowerCase().includes(q)
   );
 }

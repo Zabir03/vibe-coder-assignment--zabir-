@@ -48,7 +48,7 @@ export function ProfileDetailPage() {
     if (!username) return;
     let active = true;
 
-    loadProfileByUsername(username)
+    loadProfileByUsername(username, platform)
       .then((res: ProfileDetailResponse | null) => {
         if (!active) return;
         setResult({ username, profile: res?.data?.user_profile ?? null });
@@ -60,7 +60,7 @@ export function ProfileDetailPage() {
     return () => {
       active = false;
     };
-  }, [username]);
+  }, [username, platform]);
 
   const state: LoadState =
     !result || result.username !== username
