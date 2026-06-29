@@ -1,5 +1,6 @@
 export type Platform = "instagram" | "youtube" | "tiktok";
 
+/** Summary record as it appears in the search result JSON. */
 export interface UserProfileSummary {
   user_id: string;
   username: string;
@@ -26,6 +27,7 @@ export interface SearchData {
   accounts: SearchAccount[];
 }
 
+/** Detailed record from the per-profile JSON files. */
 export interface FullUserProfile extends UserProfileSummary {
   type?: string;
   description?: string;
@@ -44,4 +46,14 @@ export interface ProfileDetailResponse {
     success: boolean;
     user_profile: FullUserProfile;
   };
+}
+
+/**
+ * A profile saved to the user's shortlist. We persist the platform
+ * alongside the summary so the list can deep-link back to the correct
+ * profile view and group entries by network.
+ */
+export interface SelectedProfile extends UserProfileSummary {
+  platform: Platform;
+  addedAt: number;
 }

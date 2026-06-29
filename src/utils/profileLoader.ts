@@ -1,5 +1,10 @@
 import type { ProfileDetailResponse } from "@/types";
 
+/**
+ * Lazily import per-profile JSON only when a profile is opened, rather than
+ * bundling every report into the main chunk. Vite's glob import gives us a
+ * map of path -> dynamic loader.
+ */
 const profileModules = import.meta.glob<ProfileDetailResponse>(
   "../assets/data/profiles/*.json"
 );
@@ -9,10 +14,7 @@ export async function loadProfileByUsername(
 ): Promise<ProfileDetailResponse | null> {
   const path = `../assets/data/profiles/${username}.json`;
   const loader = profileModules[path];
-
-  if (!loader) {
-    return null;
-  }
+  if (!loader) return null;
 
   const result = await loader();
   const data =

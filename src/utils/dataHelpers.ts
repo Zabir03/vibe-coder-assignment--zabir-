@@ -14,26 +14,25 @@ export function getSearchData(platform: Platform): SearchData {
 }
 
 export function extractProfiles(platform: Platform): UserProfileSummary[] {
-  const data = getSearchData(platform);
-  return data.accounts.map((item) => item.account.user_profile);
+  return getSearchData(platform).accounts.map(
+    (item) => item.account.user_profile
+  );
 }
 
+/**
+ * Filter by username or full name. Both comparisons are case-insensitive
+ * (the original code matched usernames case-sensitively — a bug, since
+ * usernames here are lowercase but queries often aren't).
+ */
 export function filterProfiles(
   profiles: UserProfileSummary[],
   query: string
 ): UserProfileSummary[] {
-  if (!query) return profiles;
-  return profiles.filter((p) => {
-    const matchUsername = p.username.includes(query);
-    const matchFullname = p.fullname.toLowerCase().includes(query.toLowerCase());
-    return matchUsername || matchFullname;
-  });
-}
-
-export const PLATFORMS: Platform[] = ["instagram", "youtube", "tiktok"];
-
-export function getPlatformLabel(platform: Platform): string {
-  if (platform === "instagram") return "Instagram";
-  if (platform === "youtube") return "YouTube";
-  return "TikTok";
+  const q = query.trim().toLowerCase();
+  if (!q) return profiles;
+  return profiles.filter(
+    (p) =>
+      p.username.toLowerCase().includes(q) ||
+      p.fullname.toLowerCase().includes(q)
+  );
 }
