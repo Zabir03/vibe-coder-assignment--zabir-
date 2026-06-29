@@ -1,47 +1,63 @@
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { Platform } from "@/types";
 import { Layout } from "@/components/Layout";
 import { PlatformFilter } from "@/components/PlatformFilter";
+import { SearchInput } from "@/components/SearchInput";
 import { ProfileList } from "@/components/ProfileList";
 import { extractProfiles, filterProfiles } from "@/utils/dataHelpers";
 
 export function SearchPage() {
   const [platform, setPlatform] = useState<Platform>("instagram");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [clickCount, setClickCount] = useState(0);
+  const [query, setQuery] = useState("");
 
-  const allProfiles = extractProfiles(platform);
-  const filtered = filterProfiles(allProfiles, searchQuery);
+  // Memoize so we only re-derive when inputs actually change, instead of
+  // recomputing on every render (the original recomputed unconditionally).
+  const allProfiles = useMemo(() => extractProfiles(platform), [platform]);
+  const filtered = useMemo(
+    () => filterProfiles(allProfiles, query),
+    [allProfiles, query]
+  );
 
-  const handleProfileClick = (username: string) => {
-    setClickCount(clickCount + 1);
-    console.log("Clicked profile:", username, "total clicks:", clickCount);
-  };
+  const handlePlatformChange = useCallback((p: Platform) => {
+    setPlatform(p);
+    setQuery("");
+  }, []);
+
+  const handleProfileClick = useCallback(() => {
+    // Navigation handled in the card; hook kept for future analytics.
+  }, []);
 
   return (
-    <Layout title="Find Influencers">
-      <p className="text-gray-500 mb-4 text-sm">
-        Browse top creators across social platforms
-      </p>
+    <Layout>
+      <section className="mb-8 animate-rise">
+        <p className="text-sm font-semibold uppercase tracking-wider text-[var(--accent-ink)]">
+          Creator discovery
+        </p>
+        <h1 className="mt-1 text-3xl font-bold leading-tight sm:text-4xl">
+          Find and shortlist the right creators
+        </h1>
+        <p className="mt-2 max-w-xl text-[var(--ink-soft)]">
+          Browse top voices across Instagram, YouTube and TikTok. Save the ones
+          you like to a shortlist that stays put between visits.
+        </p>
+      </section>
 
-      <PlatformFilter
-        selected={platform}
-        onChange={(p) => {
-          setPlatform(p);
-          setSearchQuery("");
-        }}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-      />
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <PlatformFilter selected={platform} onChange={handlePlatformChange} />
+        <div className="w-full sm:max-w-xs">
+          <SearchInput value={query} onChange={setQuery} />
+        </div>
+      </div>
 
-      <p className="text-xs text-gray-400 mb-2">
-        Showing {filtered.length} of {allProfiles.length} on {platform}
+      <p className="mb-3 text-sm text-[var(--ink-faint)]" aria-live="polite">
+        Showing <strong className="text-[var(--ink-soft)]">{filtered.length}</strong>{" "}
+        of {allProfiles.length}
       </p>
 
       <ProfileList
         profiles={filtered}
         platform={platform}
-        searchQuery={searchQuery}
+        query={query}
         onProfileClick={handleProfileClick}
       />
     </Layout>
