@@ -1,80 +1,120 @@
-# Wobb Frontend Assignment
+# Roster — Influencer Discovery
 
-A starter influencer search application built with **React**, **TypeScript**, **Vite**, and **Tailwind CSS**. This project is intentionally left in a rough-but-working state for candidates to improve.
+A small app for searching creators across Instagram, YouTube and TikTok, viewing
+their profiles, and curating a **shortlist** that persists across page refreshes.
 
-## Getting Started
+Built on the provided starter (React 19 + TypeScript + Vite + Tailwind v4) and
+reworked for correctness, design, state management, and code quality.
+
+## Getting started
 
 ```bash
 npm install
-npm run dev
+npm run dev      # http://localhost:5173
+npm run build    # type-check + production build
+npm run lint     # eslint (clean)
 ```
 
-Open [http://localhost:5173](http://localhost:5173) to view the app.
+---
 
-## What's Included
+## What I changed
 
-- **Search / Dashboard** — filter influencers by platform (Instagram, YouTube, TikTok) and search by username or full name
-- **Profile Details** — click a profile to view extended data loaded from individual JSON files
-- **Routing** — `react-router-dom` with `/` (search) and `/profile/:username` (details)
+### 1. Bugs fixed
+- **Case-sensitive search.** `filterProfiles` matched usernames with
+  `username.includes(query)` (case-sensitive) while names were case-insensitive.
+  Searching "Cristiano" returned nothing. Both are now case-insensitive and trimmed.
+- **Wrong engagement-rate maths.** The profile page multiplied
+  `engagement_rate` by `10000`, so `0.01425` rendered as `142.50%`. The rate is a
+  fraction; it now correctly shows `1.43%` via a single shared `formatEngagementRate`.
+- **Mislabeled "Engagements" stat.** The card titled *Engagements* actually
+  printed the engagement *rate*. It now shows the real `engagements` count, and the
+  rate has its own card.
+- **Stale-closure click counter.** `setClickCount(clickCount + 1)` captured a stale
+  value. The counter was only debug noise, so it was removed and the click handler
+  simplified (kept as a hook point for future analytics).
+- **Broken dependency.** `react-beautiful-dnd` is unmaintained and does not support
+  React 19 (it broke `npm install`'s peer resolution). Removed — it was unused.
+- **Accessibility gaps.** Images had no `alt`, cards weren't keyboard-operable, the
+  external link lacked `rel="noopener noreferrer"`. All addressed.
+- **Non-responsive layout.** Hard-coded `width: 1126px` on `#root` and `w-[700px]`
+  on cards broke mobile. Replaced with a fluid, responsive layout.
 
-Sample data lives in:
+### 2. UI/UX redesign
+- New design-token system (`src/index.css`) — a calm editorial "Roster" theme with a
+  single structural accent (indigo) plus platform-true brand hues used sparingly.
+  Full light/dark support via `prefers-color-scheme`.
+- Sticky header with a live shortlist counter; responsive two-column results grid;
+  hero section; segmented platform control; search with an inline icon.
+- **Signature element:** a slide-in **Shortlist drawer** for reviewing, deep-linking
+  into, and removing saved creators.
+- Loading **skeletons** on the profile page (replacing the bare "Loading…" text),
+  friendly **empty states**, an avatar **initials fallback** when images fail.
+- Accessibility: keyboard-operable cards (`role="button"`, Enter/Space), visible
+  focus rings, `aria-pressed` / `aria-label` on toggles, `aria-live` result count,
+  Escape-to-close and scroll-lock on the drawer, `prefers-reduced-motion` respected.
 
-- `src/assets/data/search/` — platform search results (10 profiles each)
-- `src/assets/data/profiles/` — detailed profile JSON per username
+### 3. React Context → Zustand
+There was no surviving Context to port (the starter held only local `useState`), so
+state management is now centralised in a single Zustand store
+(`src/store/useShortlistStore.ts`) for the shortlist — the one piece of genuinely
+shared, cross-route state. Components subscribe with **selectors** so they only
+re-render on the slice they care about.
 
-## How to Submit
+### 4. "Select profile & add to list"
+Implemented end to end:
+- **Add** from any card or the profile page (`AddToListButton`).
+- **Duplicate prevention** in the store's `add()` (keyed by `platform + user_id`, so
+  the same handle on two networks stays distinct).
+- **Display** the list in the drawer, grouped newest-first with platform pills.
+- **Remove** individually or **Clear all**.
+- **Persistence** across refresh via Zustand's `persist` middleware (localStorage key
+  `wobb-shortlist`). Verified by a small logic test of add/dedup/remove/clear.
 
-1. **Download or clone** this starter project to your machine.
-2. **Create a new repository** on your own GitHub account. Do not fork the original assignment repo — push your work to a repo you own.
-3. Complete the tasks below and push your changes to that repository.
-4. **Share the public GitHub repository URL** with us as your submission.
+### 5. Code quality
+- Clearer folder structure: `store/`, reusable primitives in `components/ui/`
+  (`Avatar`, `VerifiedBadge`, `PlatformPill`, `StatCard`, `EmptyState`), feature
+  components at `components/` root, platform metadata in `utils/platform.ts`.
+- Consolidated three near-duplicate follower formatters into one `formatCompact`.
+- Stronger types: a dedicated `SelectedProfile`, a `Platform` type-guard for the
+  `?platform=` query param (no more `"unknown"` strings leaking through).
+- Removed dead code (`SearchBar.tsx`, unused helpers).
 
-### Deadline (strict)
+### 6. Performance
+- `extractProfiles` / `filterProfiles` are `useMemo`'d (the starter recomputed them
+  on every render).
+- `ProfileCard` is `memo`'d; handlers are `useCallback`'d.
+- The Add-to-list button subscribes only to *its own* membership boolean, so editing
+  the list elsewhere doesn't re-render every card.
+- Profile JSON is still code-split and lazy-loaded per profile via `import.meta.glob`.
 
-- **Due:** **2 July 2026, 2:00 PM IST** (Indian Standard Time, UTC+5:30)
-- **Any git commits made after this deadline will disqualify your submission.** We will only consider the repository state as of the deadline; late commits will not be reviewed.
-- Make sure your final work is pushed **before** the cutoff.
+---
 
-## AI Usage
+## Libraries added
+- **zustand 5** — lightweight state management + `persist` middleware for the shortlist.
 
-You may use any AI tools (Cursor, ChatGPT, Claude, GitHub Copilot, etc.). We are evaluating your final solution and engineering decisions.
+(Tailwind, React Router and the Vite toolchain were already present. The unused,
+React-19-incompatible `react-beautiful-dnd` was removed.)
 
-## Your Tasks
+## Assumptions
+- The shortlist is per-device (localStorage); there's no backend or auth in scope.
+- The same creator on different platforms is treated as two distinct shortlist
+  entries (keyed by platform + id).
+- Profile detail data only exists for a handful of usernames in the dataset; missing
+  ones get a clear "couldn't load" empty state rather than an error.
+- The "platform" passed via query string is validated against the known set and falls
+  back to Instagram if tampered with.
 
-Complete the following as part of your submission:
+## Trade-offs
+- Used Zustand's `persist` rather than hand-rolling localStorage — less code, but it
+  ties persistence to the store. Acceptable for this scope.
+- Kept the drawer as the single place to view the list rather than a dedicated route,
+  to keep navigation simple; a `/shortlist` page would scale better.
+- Avatars rely on the dataset's image CDN; added an initials fallback rather than
+  bundling placeholder assets.
 
-1. **Find and fix all bugs and quality issues** — the codebase contains intentional bugs and quality issues. Identify and resolve them.
-
-2. **Completely redesign the UI/UX** — replace the basic layout with a polished, modern interface. Focus on usability, visual hierarchy, and delight.
-
-3. **Replace React Context with Zustand** — when you implement state management for the selected list, use [Zustand](https://github.com/pmndrs/zustand) instead of React Context.
-
-4. **Implement "Select profile & Add to List"** — the disabled "Add to List" button is a stub. Build the full feature:
-   - Select / add profiles to a persistent list
-   - View and manage the selected list
-   - Handle duplicates appropriately
-
-5. **Improve code quality and project structure** — refactor as needed, add proper types, and follow React best practices.
-
-6. **Optimize performance** — apply sensible optimizations where appropriate.
-
-7. **Use any libraries you need** — you are not limited to the current stack. Choose tools that help you deliver a great result (UI kits, state managers, testing libraries, etc.).
-
-## Scripts
-
-| Command        | Description              |
-| -------------- | ------------------------ |
-| `npm run dev`  | Start development server |
-| `npm run build`| Production build         |
-| `npm run lint` | Run ESLint               |
-
-## Submission Notes
-
-- Document any assumptions or trade-offs in your README
-- Ensure `npm run build` passes before submitting
-- Focus on demonstrating your judgment — not every possible feature needs to be built, but the core assignment items should be addressed thoughtfully
-- Double-check that your repo is public (or that we have access) and that the link is included in your submission
-- Please make meaningful commits throughout your work. We may review your commit history.
-- **Bonus:** Deploying the app (e.g. Vercel, Netlify, GitHub Pages) is optional but will be considered a plus — include the live URL in your submission if you do
-
-Good luck!
+## Possible further improvements
+- Drag-to-reorder the shortlist (with an actively-maintained dnd library).
+- A `/shortlist` route + CSV/export of the curated list.
+- Debounced search and URL-synced filters for shareable result states.
+- Component/integration tests (Vitest + Testing Library) and CI.
+- Server-backed, multi-device shortlists with optimistic updates.
