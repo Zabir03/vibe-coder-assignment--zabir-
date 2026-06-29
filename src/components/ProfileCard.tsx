@@ -1,57 +1,80 @@
+import { memo } from "react";
 import { useNavigate } from "react-router-dom";
 import type { Platform, UserProfileSummary } from "@/types";
-import { VerifiedBadge } from "./VerifiedBadge";
+import { Avatar } from "./ui/Avatar";
+import { VerifiedBadge } from "./ui/VerifiedBadge";
+import { AddToListButton } from "./AddToListButton";
+import { formatCompact, formatEngagementRate } from "@/utils/formatters";
 
 interface ProfileCardProps {
   profile: UserProfileSummary;
   platform: Platform;
-  searchQuery: string;
   onProfileClick?: (username: string) => void;
 }
 
-function formatFollowersLocal(count: number) {
-  if (count >= 1000000) return (count / 1000000).toFixed(1) + "M followers";
-  if (count >= 1000) return (count / 1000).toFixed(0) + "K followers";
-  return count + " followers";
-}
-
-export function ProfileCard({
+function ProfileCardImpl({
   profile,
   platform,
-  searchQuery,
   onProfileClick,
 }: ProfileCardProps) {
   const navigate = useNavigate();
 
-  const handleClick = () => {
-    if (onProfileClick) onProfileClick(profile.username);
+  const open = () => {
+    onProfileClick?.(profile.username);
     navigate(`/profile/${profile.username}?platform=${platform}`);
   };
 
   return (
-    <div
-      onClick={handleClick}
-      className="flex items-center gap-3 p-3 border border-gray-300 mb-2 cursor-pointer hover:bg-gray-50 w-[700px]"
-      data-search={searchQuery}
+    <article
+      onClick={open}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          open();
+        }
+      }}
+      role="button"
+      tabIndex={0}
+      aria-label={`View ${profile.fullname}'s profile`}
+      className="group flex items-center gap-4 rounded-[14px] border border-[var(--line)] bg-[var(--surface)] p-3 sm:p-4 cursor-pointer shadow-[var(--shadow-sm)] transition-all hover:border-[var(--line-strong)] hover:shadow-[var(--shadow-md)] hover:-translate-y-0.5"
     >
-      <img src={profile.picture} className="w-12 h-12 rounded-full" />
-      <div className="text-left flex-1">
-        <div className="font-bold">
-          @{profile.username}
+      <Avatar src={profile.picture} name={profile.fullname} size={56} />
+
+      <div className="min-w-0 flex-1 text-left">
+        <div className="flex items-center gap-1.5">
+          <span className="truncate font-semibold text-[var(--ink)]">
+            @{profile.username}
+          </span>
           <VerifiedBadge verified={profile.is_verified} />
         </div>
-        <div className="text-sm text-gray-600">{profile.fullname}</div>
-        <div className="text-sm">{formatFollowersLocal(profile.followers)}</div>
+        <p className="truncate text-sm text-[var(--ink-soft)]">
+          {profile.fullname}
+        </p>
+
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-xs text-[var(--ink-faint)]">
+          <span>
+            <strong className="font-semibold text-[var(--ink-soft)]">
+              {formatCompact(profile.followers)}
+            </strong>{" "}
+            followers
+          </span>
+          {profile.engagement_rate !== undefined && (
+            <span>
+              <strong className="font-semibold text-[var(--ink-soft)]">
+                {formatEngagementRate(profile.engagement_rate)}
+              </strong>{" "}
+              engagement
+            </span>
+          )}
+        </div>
       </div>
-      {/* TODO: candidates must implement Add to List feature */}
-      {/* TODO: candidates must implement Add to List feature */}
-      <button
-        disabled
-        className="px-3 py-1 bg-gray-300 text-gray-500 text-sm rounded cursor-not-allowed"
-        onClick={(e) => e.stopPropagation()}
-      >
-        Add to List
-      </button>
-    </div>
+
+      <div className="shrink-0">
+        <AddToListButton profile={profile} platform={platform} />
+      </div>
+    </article>
   );
 }
+
+/** Memoized so unrelated state changes don't re-render the whole list. */
+export const ProfileCard = memo(ProfileCardImpl);

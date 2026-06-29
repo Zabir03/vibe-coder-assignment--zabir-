@@ -1,42 +1,46 @@
 import type { Platform } from "@/types";
-import { PLATFORMS, getPlatformLabel } from "@/utils/dataHelpers";
+import { PLATFORMS, getPlatformColor, getPlatformLabel } from "@/utils/platform";
 
 interface PlatformFilterProps {
   selected: Platform;
   onChange: (platform: Platform) => void;
-  searchQuery: string;
-  onSearchChange: (value: string) => void;
 }
 
-export function PlatformFilter({
-  selected,
-  onChange,
-  searchQuery,
-  onSearchChange,
-}: PlatformFilterProps) {
+/** Segmented control for switching the active platform. */
+export function PlatformFilter({ selected, onChange }: PlatformFilterProps) {
   return (
-    <div className="mb-4">
-      <div className="flex gap-2 justify-center mb-3">
-        {PLATFORMS.map((p) => (
+    <div
+      role="tablist"
+      aria-label="Platform"
+      className="inline-flex rounded-[12px] border border-[var(--line)] bg-[var(--surface-2)] p-1"
+    >
+      {PLATFORMS.map((p) => {
+        const active = selected === p;
+        return (
           <button
             key={p}
+            role="tab"
+            aria-selected={active}
             type="button"
             onClick={() => onChange(p)}
-            className={`px-4 py-2 border rounded ${
-              selected === p ? "bg-gray-800 text-white" : "bg-white text-gray-800"
+            className={`relative flex items-center gap-2 rounded-[9px] px-4 py-2 text-sm font-medium transition-colors ${
+              active
+                ? "bg-[var(--surface)] text-[var(--ink)] shadow-[var(--shadow-sm)]"
+                : "text-[var(--ink-soft)] hover:text-[var(--ink)]"
             }`}
           >
+            <span
+              aria-hidden="true"
+              className="h-2 w-2 rounded-full transition-opacity"
+              style={{
+                background: getPlatformColor(p),
+                opacity: active ? 1 : 0.4,
+              }}
+            />
             {getPlatformLabel(p)}
           </button>
-        ))}
-      </div>
-      <input
-        type="text"
-        value={searchQuery}
-        onChange={(e) => onSearchChange(e.target.value)}
-        placeholder="Search by username or name..."
-        className="w-full max-w-md border px-3 py-2 rounded"
-      />
+        );
+      })}
     </div>
   );
 }
